@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "auto-makelabel"
+version = "0.1.0"
+description = "Stone annotation workbench with YOLO and promptable SAM segmentation"
+requires-python = ">=3.11"
+dependencies = ["PySide6==6.8.3", "numpy>=1.26,<2.3", "opencv-python==4.11.0.86", "Pillow>=10", "PyYAML>=6", "shapely>=2"]
+
+[project.optional-dependencies]
+models = ["ultralytics==8.3.235", "segment-anything==1.0", "torch==2.7.1", "torchvision==0.22.1"]
+dev = ["pytest>=8"]
+
+[project.scripts]
+auto-makelabel = "makelabel.app:main"
+
+[tool.setuptools.packages.find]
+include = ["makelabel*"]
+
+[tool.setuptools.package-data]
+makelabel = ["web_static/*.html", "web_static/*.css", "web_static/*.js"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

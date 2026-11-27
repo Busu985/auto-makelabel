@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AutoMakeLabel · 传送带标注</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/workbench.js" defer></script>
+</head>
+<body>
+  <main id="login" class="login-shell">
+    <form id="access-form" class="access-panel">
+      <div class="brand-icon" aria-hidden="true">◇</div>
+      <h1>AutoMakeLabel</h1>
+      <p>传送带块度标注工作台</p>
+      <label for="access-code">工作台访问码</label>
+      <input id="access-code" type="password" required autocomplete="off" placeholder="输入主机提供的访问码">
+      <button class="primary" type="submit">打开标注工作台</button>
+      <output id="login-error" role="status"></output>
+    </form>
+  </main>
+  <main id="workbench" hidden>
+    <header class="header">
+      <div class="identity">
+        <div class="brand-icon" aria-hidden="true">◇</div>
+        <div><h1>AutoMakeLabel</h1><p>传送带块度标注</p></div>
+      </div>
+      <div class="header-actions">
+        <button id="import-project" class="primary" type="button">导入图片文件夹</button>
+        <button id="open-project" type="button">打开项目</button>
+        <button id="model-settings" type="button">模型设置</button>
+        <button id="save-local" type="button">保存到本机</button>
+        <button id="export-project" type="button">导出数据集</button>
+        <button id="shortcuts" type="button">快捷键</button>
+      </div>
+    </header>
+    <nav class="toolbar" aria-label="画布工具">
+      <div class="tool-group">
+        <button data-tool="select" class="active" type="button" aria-keyshortcuts="V">选择 / 顶点 <kbd>V</kbd></button>
+        <button data-tool="polygon" type="button" aria-keyshortcuts="D">多边形 <kbd>D</kbd></button>
+        <button data-tool="freehand" type="button" aria-keyshortcuts="F">自由描边 <kbd>F</kbd></button>
+      </div>
+      <div class="tool-group">
+        <button data-tool="box" type="button" aria-keyshortcuts="B">SAM 框选 <kbd>B</kbd></button>
+        <button data-tool="points" type="button" aria-keyshortcuts="T P">SAM 点选 <kbd>T</kbd></button>
+        <button id="continuous" type="button" aria-keyshortcuts="K" aria-pressed="false"
+          title="拖框松手后自动分割并采用 · 再按 K 或使用其他标注快捷键退出">连续标注 <kbd>K</kbd></button>
+      </div>
+      <div class="tool-group">
+        <button data-tool="delete-box" type="button" aria-keyshortcuts="Shift+B"
+          title="拖框批量删除完全落在框内的掩膜，可整批撤销">框选删除 <kbd>Shift+B</kbd></button>
+        <button id="undo" type="button" aria-keyshortcuts="Z Control+Z Meta+Z">撤销 <kbd>Z</kbd></button>
+        <button id="redo" type="button" aria-keyshortcuts="Shift+Z Control+Shift+Z Meta+Shift+Z">重做 <kbd>Shift+Z</kbd></button>
+        <button id="fit" type="button" aria-keyshortcuts="W">适应画布 <kbd>W</kbd></button>
+      </div>
+      <div class="image-pager">
+        <button id="previous" type="button" aria-label="上一张" aria-keyshortcuts="Q Alt+ArrowLeft">← <kbd>Q</kbd></button>
+        <span id="position"></span>
+        <button id="next" type="button" aria-label="下一张" aria-keyshortcuts="E Alt+ArrowRight">→ <kbd>E</kbd></button>
+      </div>
+    </nav>
+    <div class="workspace">
+      <aside class="images" aria-label="项目图片">
+        <div class="pane-title"><h2>图片</h2><button id="refresh-list" class="compact" type="button">刷新进度</button></div>
+        <div class="filters">
+          <input id="search" type="search" placeholder="搜索文件名" aria-label="搜索文件名">
+          <select id="filter" aria-label="按审核状态筛选">
+            <option value="">全部图片</option><option value="pending">待审核</option>
+            <option value="reviewed">已审核</option><option value="new">未处理</option>
+          </select>
+        </div>
+        <div id="image-list" class="image-list"></div>
+        <div class="project-stats" id="project-stats"></div>
+      </aside>
+      <section class="editor" aria-label="标注画布">
+        <div class="editor-bar"><strong id="image-name"></strong><span id="image-state"></span></div>
+        <div id="viewport" class="viewport">
+          <canvas id="canvas" tabindex="0" aria-label="石块标注画布"></canvas>
+          <div id="empty-workbench" class="empty-workbench">
+            <h2>打开一个标注项目</h2>
+            <p>导入电脑上的图片文件夹，或继续已保存的项目。</p>
+            <button id="empty-import" type="button" class="primary">导入图片文件夹</button>
+          </div>
+        </div>
+        <div class="editor-foot"><span id="tool-tip"></span><span id="zoom"></span></div>
+      </section>
+      <aside class="inspector" aria-label="标注检查器">
+        <div class="inspector-scroll">
+        <div class="panel-section automatic">
+          <h2>自动标注</h2>
+          <button id="auto" type="button" class="primary">标注当前图片</button>
+          <button id="batch" type="button">批量标注未处理图片</button>
+          <button id="cancel-job" type="button" hidden>取消任务</button>
+        </div>
+        <div class="panel-section objects-section">
+          <div class="pane-title"><h2>石块对象</h2><span id="object-count"></span></div>
+          <div id="object-list" class="object-list" aria-label="石块列表"></div>
+          <div class="row">
+            <select id="class" aria-label="石块类别"></select>
+            <button id="delete" type="button" aria-label="删除选中对象" aria-keyshortcuts="X Delete">删除 <kbd>X</kbd></button>
+            <button id="simplify" type="button" aria-keyshortcuts="S">简化顶点 <kbd>S</kbd></button>
+          </div>
+          <label class="opacity">轮廓填充<input id="opacity" type="range" min="0" max="65" value="20"></label>
+        </div>
+        <div class="panel-section assist">
+          <h2>模型辅助</h2>
+          <p id="model-note">先框选石块，或添加前景和背景点。</p>
+          <button id="sam" type="button" aria-keyshortcuts="G">根据提示生成预览 <kbd>G</kbd></button>
+          <button id="resegment" type="button" aria-keyshortcuts="R">重新分割选中对象 <kbd>R</kbd></button>
+          <div class="row preview-actions">
+            <button id="apply-preview" type="button" aria-keyshortcuts="A">采用预览 <kbd>A</kbd></button>
+            <button id="clear-preview" type="button" aria-keyshortcuts="C">清除提示 <kbd>C</kbd></button>
+          </div>
+          <button id="import-labels" type="button" aria-keyshortcuts="Shift+F">导入当前图片的 YOLO 标签 <kbd>Shift+F</kbd></button>
+          <input id="labels-file" type="file" accept=".txt,text/plain" hidden>
+        </div>
+        </div>
+        <div class="panel-section save-panel">
+          <output id="notice" role="status"></output>
+          <a id="download" hidden>下载导出的数据集</a>
+          <button id="local-destination" type="button" hidden>选择本机保存位置</button>
+          <p id="download-help" class="download-help" hidden>右键上面的 ZIP 链接，选择「链接另存为」，即可选本机目录。</p>
+          <div class="row"><button id="reload" type="button">重新载入</button><button id="save" type="button" aria-keyshortcuts="Control+S Meta+S">保存 <kbd>Ctrl+S</kbd></button></div>
+          <button id="review" type="button" class="primary" aria-keyshortcuts="Shift+E Control+Enter Meta+Enter">审核并下一张 <kbd>Shift+E</kbd></button>
+        </div>
+      </aside>
+    </div>
+  </main>
+  <dialog id="import-dialog">
+    <form id="import-form">
+      <h2>导入图片文件夹</h2>
+      <label>电脑上的图片文件夹<input id="image-folder" type="file" webkitdirectory multiple required></label>
+      <label>项目名称<input id="new-project-name" maxlength="120" required></label>
+      <label>类别（逗号分隔）<input id="new-project-classes" value="stone" required></label>
+      <label>已有标注项目文件夹（可选）<input id="native-folder" type="file" webkitdirectory multiple></label>
+      <p>项目保存在网页主机，可在「打开项目」中继续。需要在自己电脑上留存标签时，用右上角的「保存到本机」。</p>
+      <progress id="upload-progress" hidden></progress>
+      <output id="import-error" role="status"></output>
+      <div class="dialog-actions"><button data-close type="button">取消</button><button id="create-project" type="submit" class="primary">创建项目</button></div>
+    </form>
+  </dialog>
+  <dialog id="project-dialog">
+    <form id="project-form">
+      <h2>打开项目</h2>
+      <label>网页主机上的项目<select id="project-select" required></select></label>
+      <output id="project-error" role="status"></output>
+      <div class="dialog-actions"><button data-close type="button">取消</button><button id="confirm-project" type="submit" class="primary">打开</button></div>
+    </form>
+  </dialog>
+  <dialog id="models-dialog">
+    <form id="models-form">
+      <h2>模型设置</h2>
+      <div id="models-fields" class="model-fields"></div>
+      <p>模型文件由主机登记。这里的设置用于当前浏览器的后续推理。</p>
+      <output id="models-error" role="status"></output>
+      <div class="dialog-actions"><button data-close type="button">取消</button><button type="submit" class="primary">保存设置</button></div>
+    </form>
+  </dialog>
+  <dialog id="export-dialog">
+    <form id="export-form">
+      <h2>导出 YOLO 分割数据集</h2>
+      <label>验证集目标比例 (%)<input id="val-ratio" type="number" min="1" max="90" value="20" required></label>
+      <label class="check"><input id="export-grouped" type="checkbox" checked>按采集日期与子目录分组划分</label>
+      <label class="check"><input id="export-unreviewed" type="checkbox">同时导出未审核但已处理的图片</label>
+      <label class="check"><input id="export-augment" type="checkbox">增强训练集图片</label>
+      <label>每张训练图生成几份<input id="augmentation-count" type="number" min="1" max="20" step="1" placeholder="输入 1 到 20 的整数" required disabled></label>
+      <label>增强效果
+        <select id="augmentation-mode" disabled>
+          <option value="mixed">全部效果（轮换）</option>
+          <option value="glare">局部强光</option>
+          <option value="shadow">局部阴影</option>
+          <option value="grid">网格强光与阴影</option>
+          <option value="color">色温、亮度与对比度</option>
+          <option value="camera">轻微模糊、噪声与压缩</option>
+        </select>
+      </label>
+      <p>增强副本沿用原图标签，验证集使用原图。ZIP 包含图片、YOLO 多边形标签和 data.yaml。</p>
+      <div class="dialog-actions"><button data-close type="button">取消</button><button type="submit" class="primary">导出数据集</button></div>
+    </form>
+  </dialog>
+  <dialog id="save-local-dialog" aria-labelledby="save-local-title">
+    <form id="save-local-form">
+      <h2 id="save-local-title">保存标注到本机</h2>
+      <p>生成当前项目的 ZIP，包含已保存的轮廓、待审核的标注和对应图片清单。</p>
+      <label class="check"><input id="backup-images" type="checkbox">同时包含原图</label>
+      <p id="local-save-method"></p>
+      <div class="dialog-actions"><button data-close type="button">取消</button><button type="submit" class="primary">生成标注 ZIP</button></div>
+    </form>
+  </dialog>
+  <dialog id="shortcuts-dialog" aria-labelledby="shortcuts-title">
+    <h2 id="shortcuts-title" tabindex="-1" autofocus>标注快捷键</h2>
+    <dl id="shortcut-list" class="shortcut-list"></dl>
+    <div class="dialog-actions"><button data-close type="button">关闭</button></div>
+  </dialog>
+</body>
+</html>
